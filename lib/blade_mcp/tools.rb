@@ -96,7 +96,7 @@ module BladeMcp
     }.freeze
 
     def self.all
-      [Search, GetMessage, GetThread, SearchMatz, MatzTimeline]
+      [Search, GetMessage, GetThread, SearchMatz, MatzTimeline, PredictMatz]
     end
   end
 end
@@ -106,3 +106,4 @@ require_relative 'tools/get_message'
 require_relative 'tools/get_thread'
 require_relative 'tools/search_matz'
 require_relative 'tools/matz_timeline'
+require_relative 'tools/predict_matz'

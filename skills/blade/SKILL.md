@@ -26,12 +26,21 @@ Past discussions are useful in every part. Where someone other than matz decides
 | `get_message`, `get_thread` | One mail by ref such as `[ruby-dev:30000]`, or its whole thread. Redmine notification mails keep only the subject and issue number, so read the issue with `get_issue`. |
 | `search_matz` | Statements of what matz said, each with a kind, an English summary, a verbatim quote and its source (mail ref, issue note, or meeting notes). Query with words or a whole proposal. Filters: `kinds`, `feature`, dates, `include_reported`. |
 | `matz_timeline` | The statements on one feature, oldest first, to see how his view changed. |
+| `predict_matz` | Forecast acceptance of one feature, or of one candidate name for a given behavior. Returns an estimate and historical precedents. |
 
 Kinds: `accepted` and `rejected` (a proposal), `design` and `naming` (settled), `policy`, `principle` (a value beyond the case), `condition` (what a proposal needs), `undecided` (put off), `opinion` (a view without settling). A statement with `reported_by` is someone else's record of what he said, such as meeting notes.
 
 ## Finding past discussions
 
 Search with the feature's name and with a plain description of the problem, in English and in Japanese, since older discussion is mostly on ruby-dev and ruby-list. Read the hits with `get_message`, follow the thread with `get_thread`, and move to the issue when the mail points to one.
+
+## Forecasting acceptance
+
+When asked whether matz would accept a proposal, check whether he has already decided it. Prefer a dated, direct decision when one exists. For an open question, call `predict_matz` with a concise `proposal` describing the behavior and use case. Pass `issue` for an existing ticket to exclude its own decisions. Judge behavior separately if both behavior and spelling are in question.
+
+For a naming question, pass the exact candidate as `name` and up to three other plausible spellings as `alternatives`. Keep the behavior fixed. Omit `alternatives` if you want the server to suggest a competing name. Lead with which name is likelier to pass and why, using `preferred_name`, `ranking` and `reason`. When `close_call` is true, say how close the choice is. A suggested name might lose to the original. The top-level `prediction` applies to the original name only.
+
+Give the predicted direction, the main uncertainty, and the closest relevant source. A high score is a model estimate. Do not present it as a measured probability or quote the model's reason as matz's words. Treat `unknown` as insufficient evidence. Use `search_matz` and `matz_timeline` to check the actual statements.
 
 ## What a proposal still needs
 

@@ -20,6 +20,7 @@ class AppTest < BladeMcp::TestCase
     BladeMcp::App.set :token, TOKEN
     BladeMcp::App.set :embedder, nil
     BladeMcp::App.set :reranker, nil
+    BladeMcp::App.set :chat, nil
     headers = {
       'To' => 'ruby-dev@to-secret.example', 'Cc' => 'someone@cc-secret.example',
       'Reply-To' => 'ruby-dev@reply-secret.example', 'Return-Path' => '<bounce@return-secret.example>',
@@ -101,7 +102,7 @@ class AppTest < BladeMcp::TestCase
     assert_match 'get_thread', result['instructions']
     mcp('tools/list')
     tools = JSON.parse(last_response.body).dig('result', 'tools')
-    assert_equal %w[get_message get_thread matz_timeline search search_matz], tools.map { _1['name'] }.sort
+    assert_equal %w[get_message get_thread matz_timeline predict_matz search search_matz], tools.map { _1['name'] }.sort
     assert tools.all? { _1.dig('annotations', 'readOnlyHint') }
   end
 
@@ -176,6 +177,48 @@ class AppTest < BladeMcp::TestCase
     assert_equal ['accepted'], call_tool('search_matz', {query: 'File.exists', kinds: ['accepted']})['results'].map { _1['kind'] }
     assert_equal ['rejected'], call_tool('search_matz', {query: 'File.exists', include_reported: false})['results'].map { _1['kind'] }
     assert_equal ['rejected'], call_tool('search_matz', {query: 'File.exists', date_to: '2006-12-10'})['results'].map { _1['kind'] }
+  end
+
+  def test_predict_matz
+    result = call_tool('predict_matz', {proposal: 'Array#foo', date_to: '2005-01-01'})
+    assert_equal 'unknown', result['prediction']
+    assert_empty result['precedents']
+    [' ', '2001-02-29'].each do |date|
+      mcp('tools/call', {name: 'predict_matz', arguments: {proposal: 'Array#foo', date_to: date}})
+      assert JSON.parse(last_response.body).dig('result', 'isError')
+    end
+  end
+
+  def test_predict_matz_returns_a_forecast_with_a_source
+    chat = Object.new
+    def chat.call_tool(*)
+      scores = [{'name' => 'File.exists?', 'acceptance' => 60}, {'name' => 'File.exist?', 'acceptance' => 85}]
+      [{'reason' => 'Matches an existing method.', 'scores' => scores}, {}]
+    end
+    def chat.model = 'test'
+    BladeMcp::App.set :chat, chat
+    add_statement :message_id, store.find('ruby-dev', 30000)[:id], kind: 'naming', topic: 'File.exists?'
+    result = call_tool('predict_matz', {proposal: 'Test whether a file exists', name: 'File.exists?'})
+    assert_equal 'accept', result['prediction']
+    assert_equal 0.6, result['score']
+    assert result['uncertain']
+    assert_equal 'File.exist?', result['preferred_name']
+    assert_equal 'File.exist?', result['suggested_name']
+    compared = call_tool('predict_matz', {proposal: 'Test whether a file exists', name: 'File.exist?', alternatives: ['File.exists?']})
+    assert_equal 'File.exist?', compared['preferred_name']
+    assert_equal 'File.exist?', compared['name']
+    assert_equal 0.85, compared['score']
+    assert_equal result['ranking'], compared['ranking']
+    refute compared.key?('suggested_name')
+    assert_equal '[ruby-dev:30000]', result.dig('precedents', 0, 'ref')
+    refute_includes result['precedents'].first, 'id'
+  end
+
+  def test_predict_matz_validates_candidate_names
+    [{alternatives: ['foo']}, {name: 'x', alternatives: [' x']}, {name: ' '}, {name: 'x', alternatives: [' ']}].each do |args|
+      mcp('tools/call', {name: 'predict_matz', arguments: {proposal: 'Array#foo', **args}})
+      assert JSON.parse(last_response.body).dig('result', 'isError')
+    end
   end
 
   def test_matz_timeline

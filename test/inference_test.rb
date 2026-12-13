@@ -106,6 +106,20 @@ class InferenceTest < Minitest::Test
                  payload['messages']
   end
 
+  def test_prediction_model_does_not_force_tool_choice_or_change_extraction
+    body = events({choices: [{delta: {tool_calls: [{function: {arguments: '{"acceptance":38}'}}]}}]})
+    requests = serve([200, body]) do |url|
+      env = {'INFERENCE_URL' => url, 'INFERENCE_KEY' => 'secret', 'INFERENCE_MODEL_ID' => 'existing'}
+      chat = BladeMcp::Predictor.chat(env)
+      assert_equal 'claude-sonnet-5-5', chat.model
+      assert_equal 'existing', BladeMcp::Inference::Chat.from_env(env).model
+      assert_equal 'other', BladeMcp::Predictor.chat(env.merge('PREDICTION_MODEL_ID' => 'other')).model
+      assert_equal 38, chat.call_tool('forecast', 'test', BladeMcp::Predictor::TOOL).first['acceptance']
+    end
+    refute requests.first.last.key?('tool_choice')
+    assert_equal 'forecast', requests.first.last.dig('tools', 0, 'function', 'name')
+  end
+
   def test_errors_in_a_successful_response_are_errors
     serve([200, JSON.generate(error: {message: 'Request timed out'})]) do |url|
       client = BladeMcp::Inference::Embedding.new(url, 'secret', 'cohere-embed-v4')

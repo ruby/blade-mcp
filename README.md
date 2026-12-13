@@ -43,10 +43,33 @@ mkdir -p ~/.claude/skills/blade && curl -fsSL https://raw.githubusercontent.com/
 | `get_thread` | The whole thread of a mail from its root, in date order, with the parent and depth of each mail. |
 | `search_matz` | Statements of what matz said, matching a few words or a whole proposal. Filters: `kinds`, `feature`, `date_from`, `date_to`, `include_reported`. |
 | `matz_timeline` | The statements on one `feature`, oldest first. |
+| `predict_matz` | Estimate acceptance of a `proposal`. Give a `name` to get a competing name or add `alternatives` to compare specific candidates. |
 
 A statement has a kind (`accepted`, `rejected`, `design`, `naming`, `policy`, `principle`, `condition`, `undecided` or `opinion`), an English summary and rationale, a verbatim quote in the original language, the features it concerns, and its source: a mail ref, an issue and note number, or an agenda item of the meeting notes in ruby/dev-meeting-log. A statement with `reported_by` is someone else's record of what he said. Statements are evidence of what he said then, not rulings on a new proposal.
 
 Senders are shown with the domain of their address masked (`matz@...`). To, Cc, Reply-To, Return-Path, Received and Message-ID are never returned. Redmine notification mails keep only the subject and the issue number, and the issue itself is read with the bugs.ruby-lang.org MCP server.
+
+## Predicting acceptance
+
+To compare names for the same behavior, call `predict_matz` with the original name and up to three alternatives.
+
+```json
+{
+  "proposal": "Return values for several keys and raise if any key is missing.",
+  "name": "Hash#values_at!",
+  "alternatives": ["Hash#fetch_values"],
+  "issue": 10017,
+  "date_to": "2014-12-31"
+}
+```
+
+The model compares the spellings in one call. It sees the same list whichever candidate you put first. Read `preferred_name` and `reason` for the recommendation, and `ranking` for individual estimates. A gap under 0.15 between the top two sets `close_call`. A tie has no preferred name. Omit `alternatives` to have the model propose one `suggested_name` and compare it with yours. The suggested name can rank below your original.
+
+Omit both naming arguments to ask about the behavior. Use a concise description with the receiver, behavior and use case in English or Japanese. Optional `issue` excludes that ticket and `date_to` limits evidence through the given UTC date.
+
+The answer for the original `name` or the proposed behavior includes `prediction` (`accept`, `reject` or `unknown`) and `precedents` with quotes and sources. The `score` is an estimated chance of acceptance conditional on an explicit yes or no. Scores within 0.13 of 0.5 are flagged `uncertain`. Treat this as a heuristic. The model's `reason` is a forecast, and the statements show what matz actually said in other cases. Check `search_matz` for decisions already made.
+
+For behavior, a regularized logistic regression learns from the earliest Blade notification titles of Feature tickets with direct decisions by matz. It uses words and groups of related terms, fits on demand and ranks precedents by shared terms weighted by rarity. For names, it retrieves past naming decisions separately. In both cases the server also retrieves relevant statements with the existing search and asks Heroku Managed Inference for a judgment. When chat is unavailable, the title model can still score features. Names return `unknown` in that case. No external training service or new database tables are required.
 
 ## Development
 
@@ -62,6 +85,7 @@ The server imports the original messages from the private `blade-data-vault` buc
 | `EMBEDDING_URL`, `EMBEDDING_KEY` | Heroku Managed Inference, `cohere-embed-v4` unless `EMBEDDING_MODEL_ID` says otherwise |
 | `RERANK_URL`, `RERANK_KEY` | Heroku Managed Inference, `cohere-rerank-3-5` unless `RERANK_MODEL_ID` says otherwise |
 | `INFERENCE_URL`, `INFERENCE_KEY` | Heroku Managed Inference, `claude-opus-4-8` unless `INFERENCE_MODEL_ID` says otherwise, for `extract` |
+| `PREDICTION_MODEL_ID` | Optional chat model for `predict_matz`, default `claude-sonnet-5-5`. Uses `INFERENCE_URL` and `INFERENCE_KEY` independently of the extraction model. |
 | `BUGS_DATABASE_URL` | The bugs.ruby-lang.org database, read once by `import-redmine` |
 | `GITHUB_TOKEN` | Optional token for the GitHub API calls that sync ruby/dev-meeting-log, which are limited to 60 an hour per address without one |
 
@@ -93,6 +117,25 @@ bundle exec rake test
 ```
 
 ### Benchmark
+
+`benchmark/name_preferences.rb` compares names from past issues. Each case cites the note where matz endorsed or favored a name. The other spelling is a candidate from the same discussion. A preference need not imply an outright rejection. Run `compare` and `reverse` to check repeatability. In `suggest` mode, only the competing name is supplied. The report counts exact matches of the generated name and how often that spelling won. Add `--without-history` to run the same comparison without retrieval. All three modes use metered inference.
+
+```
+bundle exec ruby benchmark/name_preferences.rb compare
+bundle exec ruby benchmark/name_preferences.rb reverse
+bundle exec ruby benchmark/name_preferences.rb suggest
+```
+
+`benchmark/predictions.rb` scores binary forecasts against statements extracted from matz's own notes. It freezes the evidence before the first date and tests first decisions up to the second date, exclusive. It drops issues with both accepted and rejected statements or no earlier Feature notification. Each question uses the archived subject without the tracker status. The current issue body and decision are withheld. The label captures support for the proposal and may include conditional approval. It does not measure eventual implementation. The chat model may already know historical outcomes.
+
+```
+bundle exec ruby benchmark/predictions.rb --title-only 2025-01-01 2026-09-15
+bundle exec ruby benchmark/predictions.rb 2025-01-01 2026-09-15
+bundle exec ruby benchmark/predictions.rb --without-history 2025-01-01 2026-09-15
+bundle exec ruby benchmark/predictions.rb --names 2025-01-01
+```
+
+The first command needs only `DATABASE_URL`. The others make metered inference requests. Use `--without-history` for a chat-only control. The hand-selected naming sets in `benchmark/names.yml` use direct replies. Choose a cutoff of 2020-01-01, 2025-01-01 or 2026-09-15. The report counts unknowns as misses and computes the Brier score on scored cases only. Lower Brier scores are better.
 
 `benchmark/gaps.rb` measures how well a consultant finds what a proposal still needs before matz accepts it. Each entry in `benchmark/gaps.yml` is a proposal he answered on bugs.ruby-lang.org after the models' training data ends, described as it stood the day before his reply, with the conditions, objections and questions that reply actually raised, each cited to his note. The consultant sees only the proposal and statements up to that day, and the chat model checks its points against his: `recall` is the share of his points it raised, `contradicted` the number of its own that his reply settles the other way.
 

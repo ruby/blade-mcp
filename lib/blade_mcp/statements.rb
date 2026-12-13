@@ -58,7 +58,8 @@ module BladeMcp
                 .left_join(Sequel[:redmine_notes].as(:n), n[:journal_id] => s[:journal_id])
                 .left_join(Sequel[:meeting_items].as(:i), i[:id] => s[:meeting_item_id])
                 .select(s[:id], s[:kind], s[:topic], s[:summary], s[:rationale], s[:quote], s[:features], s[:date],
-                        s[:reported], m[:list], m[:seq], Sequel.function(:coalesce, n[:issue_id], i[:issue_id]).as(:issue_id),
+                        s[:reported], m[:list], m[:seq], m[:issue].as(:message_issue),
+                        Sequel.function(:coalesce, n[:issue_id], i[:issue_id]).as(:issue_id),
                         n[:note_number], n[:author_name], i[:path].as(:meeting), i[:heading].as(:agenda))
                 .where(s[:id] => ids)
                 .all

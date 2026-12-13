@@ -19,8 +19,8 @@ module BladeMcp
       What matz said about the design of Ruby, in these mails, on bugs.ruby-lang.org and in the developers' meeting
       notes, is also kept as statements, each with a verbatim quote and its source:
       `search_matz` finds them by words or meaning, and `matz_timeline` lists those on one feature in date order. To
-      judge how matz would see a new proposal, search with the proposal, weigh the statements found, and cite their
-      quotes and sources. A statement is evidence of what he said then, not a ruling on the proposal.
+      compare proposed names or estimate acceptance, use `predict_matz` when available. Supply one name for an
+      alternative or give several to rank. Check the cited precedents. Treat the prediction as an estimate.
     TEXT
 
     # rack-protection guards cookie sessions of browser apps. Its Origin check
@@ -29,6 +29,7 @@ module BladeMcp
     set :token, ENV.fetch('BLADE_MCP_TOKEN', nil)
     set :embedder, Inference::Embedding.from_env
     set :reranker, Inference::Rerank.from_env
+    set :chat, Predictor.chat
 
     before '/mcp' do
       halt 401, {'www-authenticate' => 'Bearer'}, '' unless authorized?
@@ -53,7 +54,7 @@ module BladeMcp
       search = BladeMcp::Search.new(store, embedder: settings.embedder, reranker: settings.reranker)
       matz_search = BladeMcp::Search.new(statements, embedder: settings.embedder, reranker: settings.reranker)
       server = MCP::Server.new(name: 'blade-mcp', version: VERSION, instructions: INSTRUCTIONS, tools: Tools.all,
-                               server_context: {store:, search:, statements:, matz_search:})
+                               server_context: {store:, search:, statements:, matz_search:, chat: settings.chat})
       # A bearer token is required, so a rebinding page cannot call it anyway.
       transport = MCP::Server::Transports::StreamableHTTPTransport.new(
         server, stateless: true, enable_json_response: true, dns_rebinding_protection: false

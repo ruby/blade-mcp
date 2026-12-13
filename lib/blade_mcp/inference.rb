@@ -155,8 +155,12 @@ module BladeMcp
         payload = {
           model: @model, max_completion_tokens: max_tokens,
           messages: [{role: 'system', content: system}, {role: 'user', content: defuse(user)}],
-          tools: [tool], tool_choice: {type: 'function', function: {name: tool.dig(:function, :name)}}
+          tools: [tool]
         }
+        # Claude 5.5 rejects forced tool selection.
+        unless @model.end_with?('-5-5')
+          payload[:tool_choice] = {type: 'function', function: {name: tool.dig(:function, :name)}}
+        end
         arguments = +''
         finish_reason = usage = nil
         pace
