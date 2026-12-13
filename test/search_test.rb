@@ -114,7 +114,7 @@ class SearchTest < BladeMcp::TestCase
   # messages would.
   class SlowStore < BladeMcp::Store
     def dataset(**filters)
-      super.where(Sequel.lit('(SELECT true FROM pg_sleep(0.05))'))
+      super.where(Sequel.lit('(SELECT true FROM pg_sleep(0.5))'))
     end
   end
 
