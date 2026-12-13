@@ -9,6 +9,8 @@ module BladeMcp
   # request is answered with one JSON response and any Puma process can
   # serve it.
   class App < Sinatra::Base
+    SKILLS = MCP::Skill.from_directory(File.expand_path('../../skills', __dir__)).freeze
+
     INSTRUCTIONS = <<~TEXT
       Archive of the Ruby mailing lists: ruby-core, ruby-dev, ruby-list, ruby-talk, ruby-ext and ruby-math, from
       1995 on. Use it to find past discussions and the decisions made in them. Start with `search`, read a hit with
@@ -53,7 +55,7 @@ module BladeMcp
       statements = Statements.new(db)
       search = BladeMcp::Search.new(store, embedder: settings.embedder, reranker: settings.reranker)
       matz_search = BladeMcp::Search.new(statements, embedder: settings.embedder, reranker: settings.reranker)
-      server = MCP::Server.new(name: 'blade-mcp', version: VERSION, instructions: INSTRUCTIONS, tools: Tools.all,
+      server = MCP::Server.new(name: 'blade-mcp', version: VERSION, instructions: INSTRUCTIONS, tools: Tools.all, skills: SKILLS,
                                server_context: {store:, search:, statements:, matz_search:, chat: settings.chat})
       # A bearer token is required, so a rebinding page cannot call it anyway.
       transport = MCP::Server::Transports::StreamableHTTPTransport.new(

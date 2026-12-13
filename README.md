@@ -28,7 +28,9 @@ claude mcp add --transport http --scope user blade https://blade.ruby-lang.org/m
 
 Any other MCP client that speaks Streamable HTTP can connect with the same URL and `Authorization` header.
 
-The skill in [skills/blade](skills/blade/SKILL.md) shows Claude how to use the tools in the core team's daily work, from finding past discussions and judging who decides a question and how matz would see a proposal, to drafting an agenda item for the developers' meeting. Install it as a personal skill:
+The server publishes the [blade skill](skills/blade/SKILL.md) through the [MCP Skills extension](https://modelcontextprotocol.io/extensions/skills/overview). Compatible clients can discover it with `skills/list`, get its manifest with `skills/get` and read `skill://blade/SKILL.md` with `resources/read` using the same bearer token. The skill explains how to find discussions, compare proposed names and prepare an agenda item for a developers' meeting.
+
+For clients without extension support, you can still install it as a personal Claude Code skill.
 
 ```
 mkdir -p ~/.claude/skills/blade && curl -fsSL https://raw.githubusercontent.com/ruby/blade-mcp/main/skills/blade/SKILL.md -o ~/.claude/skills/blade/SKILL.md

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'digest'
 require 'rack/test'
 
 class AppTest < BladeMcp::TestCase
@@ -100,10 +101,42 @@ class AppTest < BladeMcp::TestCase
     result = JSON.parse(last_response.body)['result']
     assert_equal 'blade-mcp', result.dig('serverInfo', 'name')
     assert_match 'get_thread', result['instructions']
+    assert_equal({}, result.dig('capabilities', 'extensions', 'io.modelcontextprotocol/skills'))
+    assert result['capabilities'].key?('resources')
     mcp('tools/list')
     tools = JSON.parse(last_response.body).dig('result', 'tools')
     assert_equal %w[get_message get_thread matz_timeline predict_matz search search_matz], tools.map { _1['name'] }.sort
     assert tools.all? { _1.dig('annotations', 'readOnlyHint') }
+  end
+
+  def test_blade_skill
+    uri = 'skill://blade/SKILL.md'
+    source = File.binread(File.expand_path('../skills/blade/SKILL.md', __dir__))
+    mcp('skills/list')
+    skill = JSON.parse(last_response.body).dig('result', 'skills').find { _1['uri'] == uri }
+    assert_equal 'blade', skill.dig('frontmatter', 'name')
+    manifest = skill['resources'].find { _1['uri'] == uri }
+    assert_equal source.bytesize, manifest['size']
+    assert_equal "sha256:#{Digest::SHA256.hexdigest(source)}", manifest['digest']
+
+    mcp('skills/get', {uri:})
+    assert_equal skill, JSON.parse(last_response.body).dig('result', 'skill')
+    mcp('resources/list')
+    resource = JSON.parse(last_response.body).dig('result', 'resources').find { _1['uri'] == uri }
+    assert_equal skill.dig('frontmatter', 'description'), resource['description']
+    assert_equal 'text/markdown', resource['mimeType']
+
+    mcp('resources/read', {uri:})
+    content = JSON.parse(last_response.body).dig('result', 'contents', 0)
+    assert_equal uri, content['uri']
+    assert_equal source, content['text'].b
+  end
+
+  def test_skill_requires_authentication
+    mcp('skills/list', token: nil)
+    assert_equal 401, last_response.status
+    mcp('resources/read', {uri: 'skill://blade/SKILL.md'}, token: 'wrong')
+    assert_equal 401, last_response.status
   end
 
   def test_get_is_not_allowed
