@@ -32,7 +32,7 @@ Kinds: `accepted` and `rejected` (a proposal), `design` and `naming` (settled), 
 
 ## Finding past discussions
 
-Search with the feature's name and with a plain description of the problem, in English and in Japanese, since older discussion is mostly on ruby-dev and ruby-list. Read the hits with `get_message`, follow the thread with `get_thread`, and move to the issue when the mail points to one.
+Search with the feature's name and with a plain description of the problem, in English and in Japanese, since older discussion is mostly on ruby-dev and ruby-list. Read the hits with `get_message`, follow the thread with `get_thread`, and move to the issue when the mail points to one. Discussion held on bugs.ruby-lang.org reaches the archive only as notification mails, so for a recent feature set `include_notifications` to find its issue numbers, read the issues, and use `search_matz` for what matz decided.
 
 ## Forecasting acceptance
 

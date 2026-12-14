@@ -30,7 +30,7 @@ Any other MCP client that speaks Streamable HTTP can connect with the same URL a
 
 The server publishes the [blade skill](skills/blade/SKILL.md) through the [MCP Skills extension](https://modelcontextprotocol.io/extensions/skills/overview). Compatible clients can discover it with `skills/list`, get its manifest with `skills/get` and read `skill://blade/SKILL.md` with `resources/read` using the same bearer token. The skill explains how to find discussions, compare proposed names and prepare an agenda item for a developers' meeting.
 
-For clients without extension support, you can still install it as a personal Claude Code skill.
+For clients without extension support, you can still install it as a personal Claude Code skill. Remove that copy once your client loads the served skill, or both are listed.
 
 ```
 mkdir -p ~/.claude/skills/blade && curl -fsSL https://raw.githubusercontent.com/ruby/blade-mcp/main/skills/blade/SKILL.md -o ~/.claude/skills/blade/SKILL.md
